@@ -4,6 +4,7 @@
 ├── main.py                        # Guided terminal UI
 ├── fit_cli.py                     # FLIM fitting CLI
 ├── phasor_cli.py                  # Phasor analysis CLI
+├── synth_cli.py                   # Synthetic known-truth PTU/SDT generator
 ├── build_and_sign.py              # PyInstaller build + codesign
 ├── validate_installation.py       # Installation sanity check (10 checks)
 ├── hardware_limits.py             # Hardware stress test - throughput & RAM headroom
