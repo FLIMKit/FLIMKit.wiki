@@ -21,11 +21,24 @@
 │   │   ├── roi_tools.py           # ROI drawing panel, RoiManager, per-ROI decay fitting
 │   │   └── phasor_panel.py        # Embedded phasor view panel
 │   │
-│   ├── PTU/
-│   │   ├── reader.py              # PTUFile - T3 record decoding
-│   │   ├── decode.py              # Low-level histogram extraction
-│   │   ├── tools.py               # signal_from_PTUFile (xarray)
-│   │   └── stitch.py              # Multi-tile stitching + registration
+│   ├── synth.py                   # Synthetic known-truth data generation
+│   │
+│   ├── formats/
+│   │   ├── flim_file.py           # FLIMFile, detect_format - format dispatch
+│   │   ├── PTU/
+│   │   │   ├── reader.py          # PTUFile (wraps ptufile), read_pck
+│   │   │   ├── decode.py          # Histogram extraction for tile stitching
+│   │   │   ├── tools.py           # signal_from_PTUFile (xarray)
+│   │   │   └── stitch.py          # Multi-tile stitching + registration
+│   │   ├── BH/
+│   │   │   ├── reader.py          # BHFile (wraps sdtfile)
+│   │   │   └── writer.py          # .sdt writer, used by synth
+│   │   ├── PS/
+│   │   │   └── reader.py          # PSFile (wraps photonsfile)
+│   │   └── ISS/
+│   │       ├── reader.py          # ISSFile - TD triplet (experimental)
+│   │       ├── fdflim.py          # .ifli FD-FLIM phasor (experimental)
+│   │       └── image.py           # .ifi intensity image (experimental)
 │   │
 │   ├── FLIM/
 │   │   ├── models.py              # Decay models + DE cost functions

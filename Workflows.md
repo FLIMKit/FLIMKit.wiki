@@ -396,7 +396,7 @@ sess = load_session('session.npz')
 ### PTU File Reading
 
 ```python
-from flimkit.PTU.reader import PTUFile
+from flimkit.formats.PTU.reader import PTUFile
 
 ptu = PTUFile('data.ptu', verbose=True)
 decay = ptu.summed_decay(channel=None)           # auto-detect channel
@@ -407,7 +407,7 @@ print(ptu.n_bins, ptu.tcspc_res, ptu.time_ns)
 ### Signal Extraction (xarray)
 
 ```python
-from flimkit.PTU.tools import signal_from_PTUFile
+from flimkit.formats.PTU.tools import signal_from_PTUFile
 import numpy as np
 
 signal = signal_from_PTUFile('data.ptu', dtype=np.uint32, binning=4)
@@ -439,7 +439,7 @@ real_cal, imag_cal = calibrate_signal_with_machine_irf(
 ### Tile Stitching
 
 ```python
-from flimkit.PTU.stitch import stitch_flim_tiles, load_flim_for_fitting
+from flimkit.formats.PTU.stitch import stitch_flim_tiles, load_flim_for_fitting
 from pathlib import Path
 
 result = stitch_flim_tiles(
