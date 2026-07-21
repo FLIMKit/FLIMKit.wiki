@@ -1,6 +1,7 @@
 ### [FLIMKit](Home)
 
 - [Overview](Overview)
+- [Supported Input Formats](Supported-Input-Formats)
 - [Requirements & Installation](Requirements-and-Installation)
 - [Quick Start](Quick-Start)
 - [Workflows](Workflows)
