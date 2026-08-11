@@ -15,6 +15,7 @@
 - [Module Reference](Module-Reference)
 - [Project Structure](Project-Structure)
 - [Compiled App (macOS / Windows / Linux)](Compiled-App-macOS-Windows-Linux)
+- [Plugins](Plugins)
 - [Testing](Testing)
 - [Outputs & File Formats](Outputs-and-File-Formats)
 - [Troubleshooting](Troubleshooting)
