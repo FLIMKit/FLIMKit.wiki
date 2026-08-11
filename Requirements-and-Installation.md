@@ -27,7 +27,7 @@
 ## Installation
 
 ```bash
-git clone https://github.com/alex1075/FLIMKit.git
+git clone https://github.com/flimkit/FLIMKit.git
 cd FLIMKit
 python install.py
 ```
