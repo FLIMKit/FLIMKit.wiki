@@ -15,6 +15,10 @@
 | `xarray` | Labelled N-D arrays for FLIM signals |
 | `phasorpy` (0.10) | Phasor computation, calibration, cursor masking, spatial filtering, lifetime conversion |
 | `PyWavelets` | Wavelet-based phasor denoising |
+| `ptufile` | PicoQuant `.ptu`, `.bin`, `.phu` decoding |
+| `sdtfile` | Becker & Hickl `.sdt` decoding |
+| `lfdfiles` | SimFCS `.b&h`, `.bhz`, `.ref`, `.r64` and ISS `.ifli`, `.iss-tdflim` decoding |
+| `photonsfile` | Photonscore LINCam `.photons` (D7) decoding |
 | `inquirer` | Interactive terminal prompts |
 | `ipywidgets` + `ipympl` | Jupyter notebook interactive support |
 | `cellpose` (≥ 3.0) | Deep-learning cell segmentation (Cellpose-SAM) for cell masking |
