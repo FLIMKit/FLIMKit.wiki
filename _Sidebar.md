@@ -10,6 +10,7 @@
 - [Project Structure](Project-Structure)
 - [Compiled App (macOS / Windows / Linux)](Compiled-App-macOS-Windows-Linux)
 - [Plugins](Plugins)
+- [QuPath Bridge](QuPath-Bridge)
 - [Testing](Testing)
 - [Outputs & File Formats](Outputs-and-File-Formats)
 - [Troubleshooting](Troubleshooting)
