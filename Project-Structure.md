@@ -18,7 +18,7 @@
 │   │
 │   ├── UI/
 │   │   ├── gui.py                 # Tkinter desktop GUI
-│   │   ├── roi_tools.py           # ROI drawing panel, RoiManager, per-ROI decay fitting
+│   │   ├── roi_tools.py           # ROI drawing panel, per-ROI decay fitting
 │   │   └── phasor_panel.py        # Embedded phasor view panel
 │   │
 │   ├── synth.py                   # Synthetic known-truth data generation
@@ -57,6 +57,10 @@
 │   │   └── tools.py               # Intensity images, cell masking
 │   │
 │   └── utils/
+│       ├── roi.py                 # RoiManager - region geometry, masks, GeoJSON
+│       ├── display.py             # Display scaling, colormaps, region stats
+│       ├── config_snapshot.py     # Cached snapshot of configs.py
+│       ├── session.py             # Session NPZ dict/array helpers
 │       ├── plotting.py            # Decay + pixel map plots
 │       ├── enhanced_outputs.py    # TIFF exports, summary text
 │       ├── lifetime_image.py      # Colourised lifetime images
