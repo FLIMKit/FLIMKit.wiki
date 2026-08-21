@@ -346,7 +346,7 @@ popt, summary = fit_summed(..., exclude_ns=[(7.5, 8.5)])
 maps = fit_per_pixel(..., fit_idx=summary['fit_idx'])
 ```
 
-Windowed per-pixel fitting runs on the CPU path; the GPU backends have no window support yet.
+The GPU backends honour the window too. All four per-pixel kernels take `fit_idx` and restrict themselves to it, so excluding a reflection peak does not cost the GPU.
 
 ---
 
