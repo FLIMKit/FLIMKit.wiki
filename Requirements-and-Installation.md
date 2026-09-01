@@ -29,6 +29,7 @@
 | `openpyxl` | Excel XLSX parsing for FLIM microscope software IRF extraction |
 | `pandas` | Excel/XLSX IRF file parsing |
 | `tifffile` | TIFF image I/O |
+| `zarr` | OME-Zarr export of the result maps |
 | `tqdm` | Progress bars |
 
 ## Installation
