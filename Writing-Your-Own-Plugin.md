@@ -1,0 +1,200 @@
+# Writing Your Own Plugin
+
+A plugin is a Python module that decorates functions with the hooks in `flimkit.plugins`. FLIMKit's own tools are registered the same way (`flimkit/plugins/builtin/`), so the file a contributor writes is the file a third party writes.
+
+## A first plugin
+
+This is `examples/plugins/hello_tool.py`, a Tools menu entry that opens a message box:
+
+```python
+from flimkit.plugins import tool
+
+FLIMKIT_PLUGIN_API = 1
+
+
+@tool(id='hello_example', label='Hello Plugin...', menu='Tools', order=900)
+def open_hello(app):
+    from tkinter import messagebox
+    messagebox.showinfo('Hello', 'This window came from an add-on, not from FLIMKit.')
+```
+
+To try it:
+
+1. Copy it into `~/.flimkit/plugins/`. Create the folder if it is not there; FLIMKit never creates it.
+2. Tick `Load from ~/.flimkit/plugins` in `File > Preferences... > Plugins` ([Plugin preferences](Plugins#plugin-preferences)).
+3. Restart FLIMKit. `Tools > Hello Plugin...` is at the bottom of the menu, and `Help > Plugins...` lists `hello_tool.py (1 registration(s))`.
+
+What each part does:
+
+- `FLIMKIT_PLUGIN_API` declares the plugin API the file was written against, currently 1. A plugin declaring another version is refused rather than half-loaded. Leaving it out means "whatever this FLIMKit provides", so declare it.
+- `id` has to be unique across everything loaded, and the first registration of an id wins.
+- `menu` is a slash path, so `'Tools/Batch Processing'` nests one level down, and any depth works.
+- `order` sorts entries within a menu, low first, ties broken by label. FLIMKit's own entries use 10 to 130 and the add-ons above use 500 to 900.
+- The function receives the GUI object. `app.root` is the Tk window to parent your own windows to.
+- Keep the tkinter import inside the function, so the module still imports on a headless machine where the bridge or the tests load it.
+
+## A fuller example
+
+`examples/plugins/demo_plugin.py` uses most of the hooks at once: two Tools entries, a nested submenu, a file format, a sniffer, a phasor filter and its own settings. Copy it next to `hello_tool.py` and restart.
+
+`Tools > Add-on Self Test...` opens a window listing everything registered, by whom, and the load report:
+
+![Add-on Self Test](https://raw.githubusercontent.com/FLIMKit/FLIMKit/main/Docs/images/plugins/16_selftest.jpg)
+
+`menu='Tools/Add-on Demo'` is enough for FLIMKit to build the submenu:
+
+![Nested menu](https://raw.githubusercontent.com/FLIMKit/FLIMKit/main/Docs/images/plugins/17_nested_menu.jpg)
+
+and its `@phasor_filter` shows up in the Phasor Analysis filter list, after the three built-in filters:
+
+![Plugin filter in the phasor filter list](https://raw.githubusercontent.com/FLIMKit/FLIMKit/main/Docs/images/plugins/18_phasor_filter_dropdown.jpg)
+
+The same filter is offered in QuPath's phasor settings ([QuPath Bridge](QuPath-Bridge#the-phasor-window)) and in the web UI's Phasor tab, since both ask FLIMKit for the list.
+
+`Break On Purpose...` raises inside its callback, to show what a failing plugin looks like. FLIMKit keeps running and reports which plugin failed:
+
+![A plugin tool raising](https://raw.githubusercontent.com/FLIMKit/FLIMKit/main/Docs/images/plugins/19_tool_error.jpg)
+
+## Current images and ROIs
+
+Plugins can read the images and regions FLIMKit is showing without reaching into private GUI fields:
+
+```python
+from flimkit.plugins import export_rois_geojson, get_current_images, import_rois_geojson, tool
+
+
+@tool(id='bridge_example', label='Bridge Example...', menu='Tools', order=900)
+def open_bridge(app):
+    current = get_current_images(app)
+    intensity = current['images'].get('intensity')
+    lifetime = current['images'].get('lifetime')
+    lifetime_unit = current['units'].get('lifetime')
+    rois = export_rois_geojson(app)
+    imported_ids = import_rois_geojson(app, rois, mode='append')
+```
+
+`get_current_images(app)` returns separate `images` and `units` dictionaries so metadata cannot collide with an image name. The image names are `intensity` and `lifetime`, in `photons` and `ns`. Arrays are 2D copies: intensity maps with trailing dimensions are summed down to 2D, and lifetime maps must already be 2D. An image that has not been calculated is left out of both dictionaries, and changing a returned array does not change FLIMKit's.
+
+Raw per-pixel decay histograms are not included. They need a separate transfer and metadata contract for the bin width, repetition rate and IRF.
+
+`export_rois_geojson(app)` returns a GeoJSON `FeatureCollection`. Coordinates are image pixels in `[x, y]` order from the top-left, and fractional coordinates are kept. ROI measurements are stored once under each feature's `statistics` property. Rectangles and ellipses carry their exact FLIMKit bounds in the properties, and ellipses are also drawn as a 64-point polygon for other programs.
+
+`import_rois_geojson(app, payload, mode='append')` accepts a `Feature` or `FeatureCollection` and returns the new region ids. A plain polygon without FLIMKit properties becomes a polygon ROI, which is the normal path for data from Fiji. `mode='replace'` validates the whole payload before clearing the existing regions, and invalid geometry raises `ValueError` without importing anything.
+
+These can be called from a background thread. FLIMKit moves the work to its GUI thread and blocks the caller until it finishes or raises.
+
+## File formats
+
+A reader class registers with `@file_format`, and FLIMKit's own readers keep working as they did:
+
+```python
+from flimkit.plugins import file_format
+
+
+@file_format(id='mine', label='My Format', exts=('.mine',), modality='time')
+class MyReader:
+    def __init__(self, path, **kwargs):
+        ...
+```
+
+`modality` is `time`, `frequency` or `intensity`, and it is what `file_modality()` reports. The extension then works everywhere a path is accepted, including `FLIMFile(path)` and the file dialogs. A built-in extension always wins, so registering `.ptu` does not take `.ptu` away from the PicoQuant reader.
+
+For a format with no extension of its own, register a sniffer:
+
+```python
+from flimkit.plugins import format_sniffer
+
+
+@format_sniffer(tier='magic')
+def sniff(path):
+    with open(path, 'rb') as fh:
+        if fh.read(7) == b'MYMAGIC':
+            return 'mine'
+    return None
+```
+
+`tier='magic'` runs after the built-in extension table and magic-byte checks, which is the safe place. `tier='extension'` runs before the extension table and can take a file away from a built-in reader, so use it only for a format that genuinely shares an extension with something else. A sniffer that raises is reported and skipped.
+
+## Phasor filters
+
+```python
+from flimkit.plugins import phasor_filter
+
+
+@phasor_filter(id='mine', label='My Filter')
+def mine(real, imag, sigma=1.0):
+    return real, imag
+```
+
+The filter is then usable anywhere `gaussian`, `median` and `wavelet` are: the Phasor Analysis filter list, saved phasor sessions, the bridge, and `flimkit.phasor.filters.phasor_filter_methods()`. Only the keyword arguments your function declares are passed to it, out of `mean`, `sigma`, `size`, `wavelet`, `level` and `threshold_mode`. If it declares `sigma` or `size`, the Phasor Analysis panel shows that box when your filter is selected. The three built-in methods cannot be overridden.
+
+## Running at startup
+
+A plugin that needs to be doing something from the moment FLIMKit opens registers a startup callback:
+
+```python
+from flimkit.plugins import startup
+
+
+@startup('my_server', order=200)
+def start(app):
+    ...
+```
+
+It runs once, with the GUI object, after the window is built, lowest `order` first. A startup that raises is printed in the Progress log and the rest still run, so a broken plugin cannot stop FLIMKit opening.
+
+Do not block here. It runs on the UI thread before the window is handed to the user, so anything long-lived belongs on a daemon thread that the callback starts and returns from.
+
+## Buttons in the ROI panel
+
+```python
+from flimkit.plugins import panel_button
+
+
+@panel_button('send_somewhere', 'Send to Somewhere', panel='roi', order=200)
+def send(app):
+    ...
+```
+
+`panel` accepts `'roi'` only for now, and an unknown panel is refused at registration. Buttons appear under FLIMKit's own, three to a row, sorted by `order` then label, and the callback receives the same GUI object a `@tool` does. Ids have to be unique, the same as tools.
+
+## Settings a plugin owns
+
+```python
+from flimkit.plugins import plugin_config
+
+cfg = plugin_config('my_plugin')
+cfg.set('threshold', 12)
+cfg.save()
+threshold = cfg.get('threshold', 10)
+```
+
+That writes to a `plugin:my_plugin` section of `~/.flimkit/config.json`, which FLIMKit itself never reads. A plugin cannot reach the `expert` or `preferences` sections through this, so it cannot change how the fitters behave behind your back.
+
+## Figures in a plugin window
+
+FLIMKit's dark theme sets matplotlib's text, label and tick colours to white for the whole process, and that includes your figures. A `Figure()` with the default white background then has invisible axes. Give the figure and axes a dark facecolor, as FLIMKit's own panels do:
+
+```python
+fig = Figure(figsize=(7, 4.5), dpi=100, facecolor='black')
+ax = fig.add_subplot(111, facecolor='black')
+```
+
+## Shipping a plugin as a package
+
+A plugin with dependencies of its own, or one other people will install, declares an entry point in its `pyproject.toml`:
+
+```toml
+[project.entry-points.'flimkit.plugins']
+my_plugin = 'my_plugin.register'
+```
+
+The module on the right is imported at startup, so put the decorated functions there and keep its imports cheap. Installed packages load after the built-ins and before `~/.flimkit/plugins`, and are not gated by the user-folder switch, since `pip install` is already a deliberate act. They do respect the master switch and the disable list, under the entry point name.
+
+The frozen macOS and Windows builds cannot see entry points, since there is no site-packages. For them, publish a pure-Python wheel that people drop into `~/.flimkit/plugins/` ([Installing add-ons](Plugins#installing-add-ons)); FLIMKit puts it on the import path and reads its entry point as if it had been pip installed.
+
+`FLIMKIT_PLUGIN_PATH` takes a colon-separated list of extra folders, scanned after `~/.flimkit/plugins`. It is meant for development and is not covered by the user-folder switch.
+
+## Compatibility
+
+`FLIMKIT_PLUGIN_API` is 1 and the hooks above are frozen at that version. New hooks get added; the ones here keep their arguments and their meaning. `flimkit_tests/tests/fixtures/plugin_api_v1/` holds a plugin written against v1 that the test suite loads on every run, so a change that would break an installed plugin fails the build rather than reaching a release.

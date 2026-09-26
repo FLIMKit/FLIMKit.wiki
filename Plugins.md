@@ -1,200 +1,61 @@
 # Plugins
 
-Analysis tools reach the Tools menu through a registry, `flimkit.plugins`. FLIMKit's own tools are registered the same way an add-on is, so the file a contributor writes is the file a third party writes.
+A plugin adds something to FLIMKit without changing FLIMKit itself: a Tools menu entry, a button in the ROI panel, a file format, a phasor filter, or a service that starts with the app. FLIMKit's own tools are registered the same way, so turning plugins off entirely also empties the Tools menu.
 
-A plugin is a Python module that decorates a function:
+These add-ons are maintained alongside FLIMKit, each with its own page:
 
-```python
-from flimkit.plugins import tool
+| Add-on | Package | What it adds | Page |
+|---|---|---|---|
+| FLIMKit bridge | `flimkit-bridge` | A local HTTP server that QuPath and Fiji talk to, plus a headless `flimkit-bridge` command | [FLIMKit Bridge](FLIMKit-Bridge) |
+| QuPath extension | a jar for QuPath | Images, ROIs, fits and a phasor window inside QuPath | [QuPath Bridge](QuPath-Bridge) |
+| Fiji plugin | a jar from the FLIMKit-Bridge update site | The same exchange for Fiji's ROI Manager | [Fiji Bridge](Fiji-Bridge) |
+| Z-stack explorer | `flimkit-zstack-explorer` | A 3D point-cloud viewer of a z-stack's intensity and lifetime | [Z-stack Explorer](Z-stack-Explorer) |
+| Web UI | `flimkit-web-ui` | Every desktop mode in a browser page | [Web UI](Web-UI) |
+| MuFLE unmixing | `flimkit-mufle` | Spectral-temporal unmixing of multi-channel decays | [Spectral Unmixing (MuFLE)](Spectral-Unmixing-MuFLE) |
 
-FLIMKIT_PLUGIN_API = 1
+[Writing Your Own Plugin](Writing-Your-Own-Plugin) covers the hooks, and [Plugin Troubleshooting](Plugin-Troubleshooting) covers what to do when one does not show up or fails.
 
-@tool(id='hello_example', label='Hello Plugin...', menu='Tools', order=900)
-def open_hello(app):
-    from tkinter import messagebox
-    messagebox.showinfo('Hello', 'This window came from an add-on, not from FLIMKit.')
-```
+With all of them installed, plus the two examples from `examples/plugins/`, the Tools menu looks like this. Unmixing, Batch Processing and Add-on Demo are submenus.
 
-`id` has to be unique across everything loaded. `menu` is a slash path, so `'Tools/Batch Processing'` nests one level down and any depth works. `order` sorts entries within a menu, low first, ties broken by label. The function is called with the GUI object, and `app.root` is the Tk parent to hang a window off. Keep the tkinter import inside the body so the module still imports on a headless machine.
+![Tools menu with every add-on installed](https://raw.githubusercontent.com/FLIMKit/FLIMKit/main/Docs/images/plugins/01_tools_menu.jpg)
 
-Declare `FLIMKIT_PLUGIN_API` to match `flimkit.plugins.API_VERSION`. A mismatch is refused rather than half-loaded.
+## Installing add-ons
 
-The registrations that ship with FLIMKit live in `flimkit/plugins/builtin/` and are listed in `BUILTIN`. A working example is in `examples/plugins/hello_tool.py`.
+There are three routes, and which one to use depends on how you run FLIMKit.
 
-## Current images and ROIs
+- **From source or pip**: `pip install` the package into the same environment FLIMKit runs from. It declares a `flimkit.plugins` entry point and registers on the next start. A package installed into another environment, or with a different `pip`, installs cleanly and is never seen.
+- **Compiled app**: the app has no `pip`, so download the add-on's `.whl` from its releases and drop it into `~/.flimkit/plugins/`. The wheel has to be pure Python (`py3-none-any`), and its dependencies have to be ones the app already bundles (`numpy`, `scipy`, `matplotlib`, `pandas`, `tifffile`, `zarr` and tkinter). The z-stack explorer's viewer needs PyVista, which the app does not bundle, so it only works from source.
+- **A single script**: put the `.py` file, or a folder with an `__init__.py`, in `~/.flimkit/plugins/`. FLIMKit does not load from that folder until you enable it (below).
 
-Plugins can exchange the images and regions currently shown by FLIMKit without reading private GUI fields:
+QuPath and Fiji need their own half as well, a jar on their side. Their pages say where it goes.
 
-```python
-from flimkit.plugins import (
-    export_rois_geojson,
-    get_current_images,
-    import_rois_geojson,
-    tool,
-)
+## Checking what loaded
 
-@tool(id='bridge_example', label='Bridge Example...', menu='Tools', order=900)
-def open_bridge(app):
-    current = get_current_images(app)
-    intensity = current['images'].get('intensity')
-    lifetime = current['images'].get('lifetime')
-    lifetime_unit = current['units'].get('lifetime')
+`Help > Plugins...` lists every plugin that loaded, how many things it registered, and anything that failed, with the reason. The checkboxes decide what loads on the next start.
 
-    rois = export_rois_geojson(app)
-    imported_ids = import_rois_geojson(app, rois, mode='append')
-```
+![Help > Plugins](https://raw.githubusercontent.com/FLIMKit/FLIMKit/main/Docs/images/plugins/02_help_plugins.jpg)
 
-`get_current_images(app)` returns separate `images` and `units` dictionaries so metadata cannot collide with an image name. The available image names are `intensity` and `lifetime`; their units are `photons` and `ns`, respectively. Arrays are 2D copies. Intensity maps with trailing dimensions are reduced to 2D by summing those axes; lifetime maps must already be 2D. An image that has not been calculated is omitted from both dictionaries. Changing a returned array does not change the image held by FLIMKit.
+Names starting `plugins:` came from an installed package's entry point. A path means a file in a plugin folder. `core_tools` is FLIMKit's own Tools menu.
 
-This binding is limited to fitted lifetime and photon-count intensity images. Raw per-pixel decay histograms are not included. They require a separate transfer and metadata contract for the time-bin width, repetition rate and instrument response function.
+This window reports import failures. A plugin that imports fine but fails when it starts (a server that cannot get its port, say) is listed as loaded, and the failure is printed in the Progress log instead. See [Plugin Troubleshooting](Plugin-Troubleshooting).
 
-`export_rois_geojson(app)` returns a GeoJSON `FeatureCollection`. Coordinates are image pixels in `[x, y]` order with the origin at the top-left. Fractional coordinates are preserved. ROI measurements are stored once under each feature's `statistics` property; import also accepts older payloads with flattened statistic fields. Rectangles and ellipses include their exact FLIMKit bounds in the feature properties; ellipse geometry is also represented by a 64-point polygon for other programs.
+## Plugin preferences
 
-`import_rois_geojson(app, payload, mode='append')` accepts a GeoJSON `Feature` or `FeatureCollection` and returns the new FLIMKit region IDs. A plain GeoJSON polygon without FLIMKit properties becomes a polygon ROI, which is the normal path for data from Fiji. `mode='replace'` validates the whole payload before clearing existing regions. Invalid or unsupported geometry raises `ValueError` without partly importing the payload.
+`File > Preferences... > Plugins` holds the three settings that decide what gets loaded. They take effect on the next start.
 
-These functions may be called from a plugin's background thread. FLIMKit moves access to its GUI thread and blocks the calling thread until the GUI operation completes or raises an error. Plugin callers that need cancellation should manage it outside these synchronous bindings.
+![Preferences, Plugins tab](https://raw.githubusercontent.com/FLIMKit/FLIMKit/main/Docs/images/plugins/03_prefs_plugins.jpg)
 
-Loading order is built-ins, then installed packages that declare a `flimkit.plugins` entry point, then `~/.flimkit/plugins`, then `FLIMKIT_PLUGIN_PATH` and the folders in `plugins.paths`. Ids have to be unique across all of them, and the first registration of an id wins, so a later plugin cannot take an id off an earlier one.
+| Setting | Config key | Default | What it does |
+|---|---|---|---|
+| Load plugins at startup | `plugins.enabled` | `true` | Off skips everything, built-ins included, the same as `--no-plugins` |
+| Load from `~/.flimkit/plugins` | `plugins.allow_user_plugins` | `false` | The switch for the user folder. If the folder already has files the first time FLIMKit starts, you get asked once |
+| Extra plugin folders | `plugins.paths` | empty | More folders to scan, loaded without the user-folder switch since adding one is already a deliberate choice |
 
-Loading is isolated per plugin. If one raises on import, its registrations are rolled back, the traceback is kept in `flimkit.plugins.load_report()`, and the rest still load. A plugin that calls `sys.exit()` cannot take the app down with it.
-
-`FLIMKIT_NO_PLUGINS=1` skips loading entirely, which gives a reproducible baseline for a published analysis.
-
-## File formats
-
-A reader class registers with `@file_format`, and FLIMKit's own readers keep working exactly as they did:
-
-```python
-from flimkit.plugins import file_format
-
-@file_format(id='mine', label='My Format', exts=('.mine',), modality='time')
-class MyReader:
-    def __init__(self, path, **kwargs):
-        ...
-```
-
-`modality` is `time`, `frequency` or `intensity`, and it is what `file_modality()` reports. The extension then works everywhere a path is accepted, including `FLIMFile(path)` and the file dialogs.
-
-A built-in extension always wins. Registering `.ptu` does not take `.ptu` away from the PicoQuant reader.
-
-For a format that has no extension of its own, register a sniffer:
-
-```python
-from flimkit.plugins import format_sniffer
-
-@format_sniffer(tier='magic')
-def sniff(path):
-    with open(path, 'rb') as fh:
-        if fh.read(7) == b'MYMAGIC':
-            return 'mine'
-    return None
-```
-
-`tier='magic'` runs after the built-in extension table and the built-in magic-byte checks, which is the safe place. `tier='extension'` runs before the extension table and can therefore take a file away from a built-in reader, so use it only for a format that genuinely shares an extension with something else. A sniffer that raises is reported and skipped.
-
-## Phasor filters
-
-```python
-from flimkit.plugins import phasor_filter
-
-@phasor_filter(id='mine', label='My Filter')
-def mine(real, imag, sigma=1.0):
-    return real, imag
-```
-
-The filter is then usable anywhere the `gaussian`, `median` and `wavelet` methods are, and `flimkit.phasor.filters.phasor_filter_methods()` lists it. Only the keyword arguments your function declares get passed to it. The three built-in methods cannot be overridden.
-
-## Running at startup
-
-A plugin that needs to be doing something from the moment FLIMKit opens, rather than waiting for a menu click, registers a startup callback:
-
-```python
-from flimkit.plugins import startup
-
-@startup('my_server', order=200)
-def start(app):
-    ...
-```
-
-The callback runs once, with the GUI object, after the window is built. `order` sorts them low first. A startup that raises is reported on the console and the remaining ones still run, so a broken plugin cannot stop FLIMKit opening.
-
-Do not block in a startup callback. It runs on the UI thread before the window is handed to the user, so anything long-lived belongs on a daemon thread that the callback starts and returns from.
-
-## Buttons in the ROI panel
-
-Some actions belong beside the controls they relate to rather than in a menu. A plugin can add a button to the ROI panel's action grid:
-
-```python
-from flimkit.plugins import panel_button
-
-@panel_button('send_somewhere', 'Send to Somewhere', panel='roi', order=200)
-def send(app):
-    ...
-```
-
-`panel` currently accepts `'roi'` only, and an unknown panel is refused at registration rather than ignored. Buttons appear under FLIMKit's own, three to a row, sorted by `order` then label. The callback receives the same GUI object a `@tool` callback does.
-
-`id` has to be unique across everything loaded, the same as tools. Registering an id twice is refused, and the error names the plugin that got there first.
-
-## Installing a plugin
-
-Put the `.py` file in `~/.flimkit/plugins/`. A folder with an `__init__.py` works too, if the plugin needs more than one file. Names starting with `_` or `.` are skipped, and the rest load in alphabetical order after the built-ins.
-
-FLIMKit never creates that folder and does not load from it until you say so. Open `Help > Plugins...` and press Enable, or set `plugins.allow_user_plugins` to `true` in `~/.flimkit/config.json`. If the folder already has files in it the first time you start FLIMKit, you get asked once. Enabling takes effect on the next start.
-
-`Help > Plugins...` lists what loaded, what failed and why, so a plugin that raises on import can be diagnosed without going near the log files.
-
-`FLIMKIT_PLUGIN_PATH` takes a colon-separated list of extra folders, scanned last. It is meant for development, and it is not covered by the enable setting: setting an environment variable is already a deliberate act.
-
-A wheel works in that folder too, which is the only way to install a packaged add-on into the compiled app, since it has no `pip`. Download the `.whl` from the add-on's releases, drop it in, and restart. FLIMKit puts it on the import path before it looks for entry points, so the add-on registers exactly as it would if it had been pip installed.
-
-Two limits on that route. The wheel has to be pure Python, tagged `py3-none-any`; one built for a specific platform cannot be imported from a zip and is refused with that reason rather than failing later. And its dependencies have to be ones FLIMKit already bundles, because there is nothing in the compiled app to fetch the rest with. `numpy`, `scipy`, `matplotlib`, `pandas`, `tifffile`, `zarr` and tkinter are there.
-
-Running from source, `pip install` is the better route and this is unnecessary.
-
-## Settings a plugin owns
-
-```python
-from flimkit.plugins import plugin_config
-
-cfg = plugin_config('my_plugin')
-cfg.set('threshold', 12)
-cfg.save()
-threshold = cfg.get('threshold', 10)
-```
-
-That writes to a `plugin:my_plugin` section of `~/.flimkit/config.json`, which FLIMKit itself never reads. A plugin cannot reach the `expert` or `preferences` sections through this, so it cannot change how the fitters behave behind your back.
-
-## Shipping a plugin as a package
-
-A plugin that has dependencies of its own, or that you want people to install with `pip`, declares an entry point in its own `pyproject.toml`:
-
-```toml
-[project.entry-points.'flimkit.plugins']
-my_plugin = 'my_plugin.register'
-```
-
-The module named on the right is imported at startup, so put the decorated functions there. Installed packages load after the built-ins and before anything in `~/.flimkit/plugins`, and they are not gated by the user-folder switch, since `pip install` is already a deliberate act. They do respect the master switch and the per-plugin disable list, under the entry point name.
-
-This is how a plugin distributed to other people should be shipped. The folder is for a script you wrote yourself.
-
-The frozen macOS and Windows builds cannot see entry points at all, since there is no site-packages to look in. A plugin that has to work in the compiled app goes in the folder.
-
-## Preferences
-
-`File > Preferences...` has a Plugins tab with the three settings that decide what gets loaded:
-
-| Setting | Config key | Default |
-|---|---|---|
-| Load plugins at startup | `plugins.enabled` | `true` |
-| Load from `~/.flimkit/plugins` | `plugins.allow_user_plugins` | `false` |
-| Extra plugin folders | `plugins.paths` | empty |
-
-Turning the first one off skips everything, built-ins included, which is the config equivalent of `--no-plugins`. Folders in `plugins.paths` are scanned after `FLIMKIT_PLUGIN_PATH` and are subject to the same treatment: they are an explicit choice, so they load without the `~/.flimkit/plugins` switch. All three take effect on the next start.
+Loading order is built-ins, then installed packages, then `~/.flimkit/plugins`, then `FLIMKIT_PLUGIN_PATH`, then `plugins.paths`. Ids have to be unique across all of them and the first registration wins, so a later plugin cannot take over an earlier one's menu entry.
 
 ## Turning one off
 
-`Help > Plugins...` has a checkbox per plugin. Unticking one adds it to `plugins.disabled` in the config and it stops loading on the next start. Built-ins can be turned off the same way, so ticking `core_tools` off empties the Tools menu.
+Untick it in `Help > Plugins...`. That adds it to `plugins.disabled` in `~/.flimkit/config.json` and it stops loading on the next start. Built-ins can be turned off the same way.
 
 From the command line:
 
@@ -203,11 +64,7 @@ python main.py --no-plugins              # load nothing, built-ins included
 python main.py --plugins /path/to/dir    # extra folder, repeatable
 ```
 
-`--no-plugins` is the same switch as `FLIMKIT_NO_PLUGINS=1`.
-
-## Compatibility
-
-`FLIMKIT_PLUGIN_API` is 1 and the hooks documented above are frozen at that version. New hooks get added; the ones here keep their arguments and their meaning. `flimkit_tests/tests/fixtures/plugin_api_v1/` holds a plugin written against v1 that the test suite loads on every run, so a change that would break an installed plugin fails the build rather than reaching a release.
+`--no-plugins` is the same switch as `FLIMKIT_NO_PLUGINS=1`, which gives a reproducible baseline for a published analysis.
 
 ## Trust
 

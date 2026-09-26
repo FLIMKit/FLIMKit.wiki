@@ -4,7 +4,7 @@
 Right-click → Open on first launch. After that it should run normally.
 
 **Machine IRF not found after saving**  
-Restart the app - the default IRF path is resolved at startup and won't update mid-session.
+Restart the app, since a newly built default is picked up at startup, or set it in File > Preferences... > Files, which applies at once.
 
 **Per-pixel fitting is very slow**  
 That's expected for large FOVs on CPU. Try increasing `--binning` to aggregate pixels before fitting, or switch to summed-only mode if you don't need spatial maps. If you have a supported GPU (Apple Silicon, NVIDIA, AMD) and ran `python install.py`, GPU acceleration is detected and used automatically, no extra flags needed. `--free-tau-perpixel` with n_exp ≥ 2 is the exception: the backend prepares the batch and then runs SciPy per pixel on the CPU, so a GPU buys almost nothing there. Measured on an RTX A2000, 436.7s against 460.7s for 16,384 pixels, where the fixed-tau kernel is 9x and the distribution scan 22x.
@@ -19,6 +19,9 @@ Known limitation... Only the outer boundary is imported. Donut-shaped ROIs with 
 
 **Phasor calibration looks off**  
 Make sure the IRF file is from the same acquisition session. XLSX-based IRFs from FLIM microscope software can vary between sessions, which is why the machine IRF exists.
+
+**A plugin is missing, fails to load, or its window misbehaves**  
+See [Plugin Troubleshooting](Plugin-Troubleshooting). `Help > Plugins...` lists what loaded and why anything failed.
 
 **Lifetimes are slightly higher than FLIM microscope software for the same data**  
 This is expected and systematic. FLIMKit anchors the IRF at the steepest-rise point of the leading edge, which differs from how FLIM microscope software places the IRF. The offset is consistent across acquisitions and does not indicate a fitting problem.

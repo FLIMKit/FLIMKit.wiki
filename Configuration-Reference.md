@@ -50,7 +50,7 @@ Pixel values outside the range are clamped to the boundary, not zeroed.
 | Parameter | Default | Description |
 |---|---|---|
 | `MACHINE_IRF_DIR` | `flimkit/machine_irf` (source) / `~/.flimkit/machine_irf` (compiled) | Storage directory |
-| `MACHINE_IRF_DEFAULT_PATH` | User copy if present, else bundled default | Resolved at startup |
+| `MACHINE_IRF_DEFAULT_PATH` | The Preferences choice if set, else the user copy if present, else the bundled default | Resolved at startup, and again when Preferences are saved |
 | `MACHINE_IRF_ALIGN_ANCHOR` | `'peak'` | Alignment landmark during IRF construction |
 | `MACHINE_IRF_REDUCER` | `'median'` | Aggregation method across paired IRFs |
 | `MACHINE_IRF_FIT_STRATEGY` | `'fixed'` | Runtime fitting strategy |

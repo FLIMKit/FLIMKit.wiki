@@ -73,10 +73,10 @@ Note: GeoJSON import currently only preserves the outer boundary of shapes, donu
 
 #### Per-ROI decay fitting
 
-The **⚗ Fit ROI Decay** button fits the summed decay from the selected region(s) independently, rather than using the whole-FOV fit.
+The **Fit ROI Decay** button fits the summed decay from the selected region(s) independently, rather than using the whole-FOV fit.
 
 **Selecting regions:**
-- Single region: click it in the list, then click **⚗ Fit ROI Decay**.
+- Single region: click it in the list, then click **Fit ROI Decay**.
 - Multiple regions: Shift-click or Cmd-click to select several; they are combined into one union mask and treated as a single merged region for the fit.
 
 **Fit Options dialog:** Before the fit runs, a small dialog appears pre-filled with the current global fit parameters. You can change any of the following without touching the main form:
@@ -175,7 +175,11 @@ Don't go below 10 unless your data is very homogeneous.
 | Compiled app (macOS/Linux) | `~/.flimkit/machine_irf/` |
 | Compiled app (Windows) | `C:\Users\<name>\.flimkit\machine_irf\` |
 
-After saving, restart the app so it picks up the new default.
+To use an IRF kept somewhere else, a shared drive or one per microscope for example, set it in File > Preferences... > Files > Default machine IRF (.npy). Browse picks the file, Use the built-in IRF clears the setting, and Save checks the file loads before accepting it. The choice is stored in `~/.flimkit/config.json`, so it applies to every form straight away and stays set after a restart. The terminal tools read the same setting. If the chosen file later goes missing, FLIMKit says so in the log and falls back to the built-in one.
+
+![Default machine IRF in Preferences](https://raw.githubusercontent.com/FLIMKit/FLIMKit/main/Docs/images/guide/27_prefs_machine_irf.jpg)
+
+A newly built `machine_irf_default` is picked up after a restart, unless a different default is set in Preferences.
 
 ### Python API
 
@@ -294,6 +298,7 @@ Expected filename patterns: `region_tX[_sY][_zZ].ptu` for timelapse, `region_zX.
 | `--fit-end-ns FLOAT` | Fit window end in ns (default: auto) |
 | `--exclude-ns SPEC` | Bands to drop from the fit, e.g. `"7.2-8.8"` or `"7.2-8.8,11.0-11.5"` |
 | `--correct-pileup` | Coates pile-up correction |
+| `--binning INT` | Spatial binning (NxN) before the per-slice per-pixel fit (default: 1) |
 | `--no-stack` | Skip saving the `(T,H,W)` / `(Z,H,W)` map stacks |
 | `--bound-fraction` | Z-stack only: compute bound fraction α₂/(α₁+α₂) |
 
