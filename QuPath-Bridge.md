@@ -9,7 +9,9 @@ It runs inside a live QuPath session rather than as a script, so it works with t
 Two halves, one on each side.
 
 1. `pip install flimkit-bridge` into the environment FLIMKit runs in ([FLIMKit Bridge](FLIMKit-Bridge)).
-2. Put `qupath-extension-flimkit-bridge-*.jar` in QuPath's extensions directory, normally `~/QuPath/v0.7/extensions`. Alternatively, in `Extensions > Manage extensions`, add `https://github.com/FLIMKit/flimkit-qupath-bridge` as a catalog and QuPath installs it and offers each new release.
+2. In QuPath, open `Extensions > Manage extensions`, add `https://github.com/FLIMKit/flimkit-qupath-bridge` as a catalog, and install FLIMKit bridge from it. QuPath then offers each new release, so you don't have to fetch jars by hand.
+
+If you'd rather install by hand, download `qupath-extension-flimkit-bridge-*.jar` from the [releases page](https://github.com/FLIMKit/flimkit-qupath-bridge/releases) and put it in QuPath's extensions directory, normally `~/QuPath/v0.7/extensions`. You'll have to repeat that for every update.
 
 `pip install flimkit-qupath-bridge` used to be step 1 and still works, but that package is being sunset. It is a shim that re-exports `flimkit-bridge`, warns on import, and is removed in 0.7.0.
 
