@@ -26,6 +26,32 @@ The compiled app bundles whatever GPU libraries are present on the **build machi
 
 `build_and_sign.py` detects and bundles GPU backends automatically, run it on the target hardware after running `python install.py` to install the right backend.
 
+## Development builds
+
+Every push to `main` that touches the code builds the app again as FLIMKitDEV
+and publishes it on the [Releases](https://github.com/FLIMKit/FLIMKit/releases)
+page as a pre-release tagged `dev-YYYY.MM.DD`, with the documentation PDF as it
+stood at that commit. It is not a release: nothing goes to PyPI, and the update
+check ignores it. A second push on the same day replaces that day's build.
+
+`FLIMKitDEV-macos.zip`, `FLIMKitDEV-windows.zip` and `FLIMKitDEV-linux.zip`
+unzip to an app named FLIMKitDEV, so it can sit beside the released FLIMKit. Its
+version reads as the last release plus the date, for example
+`0.13.8+dev.2026.09.30`. Both share the settings in `~/.flimkit`.
+
+A push that changes `flimkit/_version.py` is a release, so the version tag
+builds it instead.
+
+## Documentation PDF
+
+`Docs/build_pdf.py` turns this file into a PDF. It needs `markdown` and
+`weasyprint`, and WeasyPrint needs Pango.
+
+```bash
+pip install markdown weasyprint
+python Docs/build_pdf.py FLIMKit-docs.pdf
+```
+
 ## macOS notes
 
 The app is self-signed (ad-hoc). If you built it locally, Gatekeeper won't prompt because there's no quarantine flag. For distribution to other machines, you need a paid Apple Developer ID and notarization via `xcrun notarytool`.

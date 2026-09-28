@@ -40,7 +40,12 @@ Download the build for your machine from the
 [Releases](https://github.com/FLIMKit/FLIMKit/releases/latest) tab, unzip it,
 and run it. Python is inside it, so there is nothing else to install.
 `FLIMKit-windows.zip`, `FLIMKit-macos.zip` and `FLIMKit-linux.zip` are attached
-to every release, built by GitHub Actions on each tag.
+to every release, built by GitHub Actions on each tag. Each release also carries
+this documentation as a PDF, `FLIMKit-docs-<version>.pdf`, so the docs for the
+version you are running stay available after the wiki moves on.
+
+Code merged after a release is built too, as FLIMKitDEV
+([Development builds](Compiled-App-macOS-Windows-Linux#development-builds)).
 
 On macOS the app is self-signed, so the first launch needs right-click then
 Open. A double-click will be refused.
