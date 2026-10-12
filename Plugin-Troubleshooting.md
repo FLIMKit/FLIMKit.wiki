@@ -4,7 +4,7 @@ Start with `Help > Plugins...` ([Checking what loaded](Plugins#checking-what-loa
 
 ## It is not in the list at all
 
-- **Installed into another environment.** The package has to be in the Python FLIMKit runs from. Check from the same terminal you launch FLIMKit from, for example `python -c "import flimkit_web_ui; print('ok')"`. With conda, activate the FLIMKit environment first.
+- **Installed into another environment.** The package has to be in the Python FLIMKit runs from. Check from the same terminal you launch FLIMKit from, for example `python -c "import flimkit_web_ui; print('ok')"`. With conda or uv, activate the FLIMKit environment first.
 - **User plugins are off.** A file in `~/.flimkit/plugins/` is ignored until `Load from ~/.flimkit/plugins` is ticked in Preferences, and the change takes effect on the next start.
 - **Its name starts with `_` or `.`.** Those files are skipped.
 - **It is disabled.** A plugin unticked in `Help > Plugins...` is listed in `plugins.disabled` in `~/.flimkit/config.json`.

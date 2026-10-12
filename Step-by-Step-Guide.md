@@ -100,10 +100,11 @@ Expert Settings opens a dialog shared by the single FOV and tile pipelines. When
 | Align measured IRF peak to the decay rising edge | For a scatter PTU or `.pck` recorded in a separate acquisition, whose time zero won't match the sample's. |
 | Fit window start / end (ns) | The part of the decay that is fitted. Blank lets FLIMKit choose from the IRF onset and the end of the period. |
 | Exclude bands (ns) | Stretches of the decay to leave out, such as a reflection peak, written `7.2-8.8` or `7.2-8.8,11.0-11.5` ([Fit window and exclusion bands](Workflows#fit-window-and-exclusion-bands)). |
-| Free τ per pixel | Lets lifetimes float in every pixel instead of locking them to the summed fit. Slower, and it shows spatial variation in τ when n_exp > 1. |
+| Free τ per pixel | Lets lifetimes float in every pixel instead of locking them to the summed fit. Slower, and it shows spatial variation in τ when n_exp > 1. The [accelerator plugin](Writing-Your-Own-Plugin#fit-backends) can speed it up a lot, but nothing needs it. |
 | Pile-up in the model | Fits pile-up as part of the model instead of rescaling the decay. Needs free τ per pixel and n_exp > 1. |
 | Background in the model | Fits the offset instead of subtracting it. One exponential with fixed τ, CPU only. |
 | Free t0 | Tail fits only. Lets the start time float, which correlates with the amplitudes. |
+| Bootstrap errors / resamples | On by default, with 25 resamples. Refits the summed decay 25 times on resampled copies of the data to measure the ± on each lifetime ([Parameter uncertainties](Configuration-Reference#parameter-uncertainties)). It adds about 35 s to a 1-exponential fit and a minute to a 3-exponential one, so untick it for quick trial fits. |
 | Confirm / Reset Defaults / Cancel | Apply, restore the defaults, or close without changes. |
 
 For `Ado_1.ptu` I left everything at the defaults until [Step 7](Step-by-Step-Guide#step-7-full-fit-and-binning).
@@ -151,15 +152,20 @@ Fit Summary tab, row by row:
 | Row | Meaning |
 |---|---|
 | τ1, τ2, τ3 | Component lifetimes from the summed fit, in ns. |
+| τ1 ± (1σ), τ2 ± (1σ), τ3 ± (1σ) | Standard error of each lifetime from the fit curvature, in ns. See [Fit Diagnostics](Configuration-Reference#fit-diagnostics). |
+| τ1 ± (bootstrap), ... | Standard deviation of each lifetime over the bootstrap refits. Trust this one over the curvature error when they disagree. |
 | α1, α2, α3 | Component amplitudes, in counts. |
 | f1, f2, f3 (amp frac) | Amplitude fractions, αᵢ / Σα. |
 | τ_mean (amp-weighted) | Σαᵢτᵢ / Σαᵢ. Weighted towards the short, high-amplitude components (1.125 ns here). |
 | τ_mean (int-weighted) | Σαᵢτᵢ² / Σαᵢτᵢ. Weighted towards the long components, closer to what a phasor or a mean arrival time gives (2.834 ns here). |
+| τ_mean ± (1σ) / ± (bootstrap) | Error on each mean lifetime, from the curvature and from the bootstrap. |
+| Bootstrap resamples | How many resampled refits the bootstrap errors came from. |
 | Background (fitted) | Constant offset per bin. |
 | IRF shift | How far the IRF was moved to match the decay, in bins (0.913 bins, about 88 ps). |
 | IRF σ (broadening) | Extra Gaussian width. 0 unless a broadening IRF method is used. |
 | IRF FWHM (eff.) | Effective IRF width after any broadening. |
 | χ²_r(tail) Neyman / Pearson | Reduced χ² over the tail of the decay, kept for comparison with LAS X. See [Fit Diagnostics](Configuration-Reference#fit-diagnostics). |
+| ⚠ rows | A lifetime the data can't pin down: more than 10% error, or two lifetimes correlated beyond \|r\| = 0.95. |
 
 Running the same fit twice gives identical numbers, since both optimisers are seeded. I refitted Ado_1 from a project folder in [Step 13](Step-by-Step-Guide#step-13-work-from-a-project-folder) and every value matched to the last digit.
 
@@ -248,6 +254,7 @@ Export Images..., under the Fit Summary table, saves the images shown in the pre
 | Include scale bar (µm) in the image | Draws a µm scale bar in the bottom right corner of the PNGs. The pixel size comes from the file, 0.189 µm for `Ado_1.ptu`, so the bar was 20 µm. A file with no pixel size gets no bar, and the export says so when it finishes. |
 | Save colour scale bar as a separate PNG | Writes `<scan>_lifetime_colorbar.png` and `<scan>_intensity_colorbar.png`, the colour scales from the preview with their values, to place beside the images in a figure. |
 | Include ROI annotations | Draws the regions on the images. |
+| Phasor plot and cursor image as PNG | Writes `<scan>_phasor.png`, the phasor histogram on the universal semicircle with the cursors, and `<scan>_phasor_image.png`, the image coloured by cursor. Both carry a legend giving each cursor's pixel count and median τφ. It is drawn from the saved `<file>_phasor.npz` with its filter, so the box is greyed out until the file has been through Phasor Analysis. |
 | PNG | The images as displayed in the preview: the lifetime map with the FLIM min, max, gamma, colormap and τ weighting, and the intensity image with its own min, max and colormap. For slides and quick looks. |
 | OME-TIFF | `<scan>_lifetime.ome.tiff` as 32-bit floats in ns, with unfitted pixels left as NaN, and `<scan>_intensity.ome.tiff` as 32-bit photon counts. The pixel size goes into the OME metadata when the file carries one. These are the ones to measure from in Fiji/ImageJ. |
 | OME-Zarr | One compressed store named after the scan, each image a channel ([OME-Zarr export](Outputs-and-File-Formats#ome-zarr-export)). |
@@ -318,6 +325,8 @@ The dialog shows the model, IRF, lifetime bounds and display scales it will copy
 Clicking Ado_2 afterwards reloads its saved fit, residual plot included. The residuals are worked out from the saved decay and fitted curve. A session saved without the fitted curve has it rebuilt from the saved lifetimes, amplitudes, IRF shift and width and background, which gives back the same curve to rounding error.
 
 ![Ado_2 reopened from the project](https://raw.githubusercontent.com/FLIMKit/FLIMKit/main/Docs/images/guide/25_project_reopen.jpg)
+
+Once two or more single-FOV files in the project have a fit, Export all... under the list exports them in one go. It has the same image, rendering and format options as the export dialog, and writes every file into one folder (`exports` in the project by default), each named after its scan. Each file is exported with its own saved display settings and ROIs. Two more boxes add each file's ROIs as `<scan>_all_rois.geojson` and its fit summary table as `<scan>_fit_summary.txt`, and a third adds the phasor plot and cursor image of every file that has a phasor session. A file with no ROIs gets no GeoJSON and a file with no phasor session gets no phasor PNGs, and the dialog at the end says which. Only fitted files are listed, so a file that has a phasor session but no fit isn't exported.
 
 ## Step 14: Fit a z-stack
 
@@ -390,6 +399,7 @@ Files FLIMKit writes:
 | `<file>_phasor.npz` | Phasor mode, automatically, or Save session | Calibrated G and S before filtering, the mean intensity, frequency, the cursors (ellipses and polygons), their size and the filter applied. Restored when the file is loaded again. |
 | `<scan>_intensity.png`, `<scan>_lifetime.png`, `<scan>_summed_decay.png` | Export Images..., PNG | The images as displayed, for slides. |
 | `<scan>_intensity_colorbar.png`, `<scan>_lifetime_colorbar.png` | Export Images..., PNG, with the colour scale bar ticked | The preview's colour scales with their values. |
+| `<scan>_phasor.png`, `<scan>_phasor_image.png` | Export Images... or Export all..., with the phasor box ticked | The phasor plot with its cursors, and the image coloured by cursor, each with a legend of cursor pixel counts and median τφ. |
 | `<scan>_intensity.ome.tiff`, `<scan>_lifetime.ome.tiff` | Export Images..., OME-TIFF | Intensity as 32-bit photon counts, lifetime as 32-bit floats in ns with NaN where nothing was fitted, and the pixel size when known. |
 | `<prefix>_*.tif` | Fits from `fit_cli.py`, batch, z-stack, timelapse, stitch and tile fits | The intensity and lifetime maps, with the pixel size in the TIFF resolution tags, scaled for binning. |
 | `<scan>.ome.zarr` | Export Images..., OME-Zarr | One compressed store, each image a channel, the fit summary in the metadata. |

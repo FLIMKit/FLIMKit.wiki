@@ -247,6 +247,7 @@ python fit_cli.py [OPTIONS]
 | `--de-maxiter INT` | DE maximum iterations (default: 5000) |
 | `--workers INT` | CPU cores for DE (-1 = all; auto-limited to 1 in compiled app) |
 | `--no-polish` | Skip LM polish step after DE |
+| `--bootstrap INT` | Resampled refits for the bootstrap ± errors (default: 25, 0 turns them off) |
 | `--cost-function {poisson,chi2}` | Cost function (default: `poisson`) |
 | `--fit-start-ns FLOAT` | Fit window start in ns (default: auto from IRF onset) |
 | `--fit-end-ns FLOAT` | Fit window end in ns (default: auto) |
@@ -435,6 +436,10 @@ save_session('session.npz',
              cursors=state['cursors'], params=state['params'])
 
 sess = load_session('session.npz')
+
+# Save a session's phasor plot and cursor image as PNGs
+from flimkit.phasor.export import savePhasorPlots
+savePhasorPlots(load_session('data_phasor.npz'), 'exports', 'data')
 ```
 
 ### PTU File Reading

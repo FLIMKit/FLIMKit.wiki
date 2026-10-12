@@ -84,3 +84,48 @@ $$Q_{\mathrm{cal}} = \frac{\sum_i (Y_i-m_i)^2/\max(m_i,1)}{\sum_i \min(m_i,1)}.$
 The fixed-model expectation is one. Parameter fitting and data-selected windows
 can introduce a smaller additional shift, so this diagnostic is not a classical
 chi-square p-value.
+
+### Parameter uncertainties
+
+Every summed fit (reconvolution, tail and distribution) reports a 1σ standard
+error for each lifetime, amplitude and amplitude fraction, both mean lifetimes,
+the IRF shift and the fitted background, in fields ending `_err`. They come from
+the curvature of the fit at its solution. The model's derivatives over the fit
+window, weighted by the Poisson variance of each bin, give the Fisher
+information, and its inverse is the covariance. A parameter sitting on one of
+its bounds is treated as fixed and has no error. `tau_corr` holds the
+correlation between the lifetimes.
+
+On ATTO488 (2.46 million photons) the tail fit gives 4.187 ± 0.0034 ns, where
+SymPhoTime 64's bootstrap gives 4.189 ± 0.0029 ns. Over 20 simulated
+1-exponential decays (τ = 2.5 ns, 200,000 photons) the predicted error was
+0.0061 ns and the spread of the fitted values was 0.0057 ns. For 2-exponential
+decays (3.0 and 0.8 ns) the prediction was about 1.4 times the spread, so it errs
+large there.
+
+These are local estimates. They can't see a different solution elsewhere that
+fits just as well, so for a 3-exponential fit they are a lower bound on the real
+uncertainty.
+
+The bootstrap doesn't have that problem. It draws a new Poisson count for every
+bin of the measured decay, refits with the same settings and fit window, and
+repeats (25 times by default, seeded so the same data gives the same errors).
+The spread of the refitted lifetimes is the error, and the 16th and 84th
+percentiles give a range that doesn't have to be symmetric. The summary holds
+them as `taus_ns_boot_err`, `taus_ns_boot_lo` and `taus_ns_boot_hi`
+(`tau_centers_ns_...` for a distribution fit). The GUI, `fit_cli.py` and the
+guided terminal UI run it by default for single FOV, stitched and ROI fits.
+From Python it is off unless you pass `bootstrap=25` to `fit_summed`,
+`fit_summed_tail` or `fit_summed_dist`. Batch, timelapse and z-stack fits don't
+run it.
+
+For a synthetic 3-exponential decay (4.06, 1.36 and 0.71 ns, one million
+photons) fitted 16 times with fresh noise, τ2 scattered by 51% and τ3 by 24%.
+On one of those decays the curvature errors were 5.8% and 26%, and the bootstrap
+gave 24% and 33%, with both true values inside its 16th to 84th percentile
+range. On a 1-exponential decay the two agree (both 0.1%), and on ATTO488 the
+bootstrap gives ±0.0038 ns against SymPhoTime 64's ±0.0029 ns.
+
+A lifetime with more than 10% relative error, or two lifetimes correlated beyond
+|r| = 0.95, adds a ⚠ row to the Fit Summary and a warning to the terminal
+output. When the bootstrap has run, these use its errors and correlations.

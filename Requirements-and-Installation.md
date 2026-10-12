@@ -20,7 +20,8 @@
 | `lfdfiles` | SimFCS `.b&h`, `.bhz`, `.ref`, `.r64` and ISS `.ifli`, `.iss-tdflim` decoding |
 | `photonsfile` | Photonscore LINCam `.photons` (D7) decoding |
 | `inquirer` | Interactive terminal prompts |
-| `numba` | Speeds up the `.photons` decode inside `photonsfile`, with a numpy fallback |
+| `numba` | Compiles the free-τ per-pixel fit, and speeds up the `.photons` decode inside `photonsfile`, with a numpy fallback |
+| `numba-cuda` | Runs the free-τ per-pixel fit on an NVIDIA GPU. Installed by `install.py` on NVIDIA hardware, and by `pip install "flimkit[cuda]"` |
 | `shapely` | Repairs self-intersecting ROI rings on GeoJSON export |
 | `lz4` | LZ4-compressed Becker & Hickl `.sdt` blocks |
 | `ipywidgets` | Jupyter notebook interactive support, optional |
@@ -44,7 +45,7 @@ to every release, built by GitHub Actions on each tag. Each release also carries
 this documentation as a PDF, `FLIMKit-docs-<version>.pdf`, so the docs for the
 version you are running stay available after the wiki moves on.
 
-Code merged after a release is built too, as FLIMKitDEV
+Code merged into `dev` after a release is built too, as FLIMKitDEV
 ([Development builds](Compiled-App-macOS-Windows-Linux#development-builds)).
 
 On macOS the app is self-signed, so the first launch needs right-click then
@@ -53,6 +54,44 @@ Open. A double-click will be refused.
 This route gets the desktop application only. It carries no GPU backend unless
 the build machine had one, which is covered under GPU acceleration in the
 compiled app.
+
+### Setting up a Python environment
+
+Install FLIMKit into its own environment, not the system Python, so its
+packages don't collide with anything else. conda and uv both work. Pick one and
+use it for everything FLIMKit, plugins included: a package installed into a
+different environment is never seen.
+
+With conda (Miniforge, Miniconda or Anaconda):
+
+```bash
+conda create -n flimkit -c conda-forge python=3.14
+conda activate flimkit
+pip install "flimkit[gui]"
+```
+
+With uv:
+
+```bash
+uv venv --seed --python 3.14 flimkit-env
+source flimkit-env/bin/activate      # Windows: flimkit-env\Scripts\activate
+uv pip install "flimkit[gui]"
+```
+
+`--seed` puts pip into the environment. uv leaves it out by default, and
+`install.py` calls pip, so without it `python install.py` fails. Once the
+environment is active, every `pip install` below also works as
+`uv pip install`.
+
+FLIMKit and all of its dependencies come from PyPI as wheels, so neither tool
+gets you a different or better install. The differences are around it:
+
+- uv is a single binary, installs a lot faster than pip, and downloads Python
+  3.14 itself if you don't have it.
+- A uv environment is a folder where you created it, and you activate it by
+  path. A conda environment has a name and can be activated from anywhere.
+- If you already use conda, or a shared machine or cluster provides it, stay
+  with conda. There is nothing to gain from adding a second tool.
 
 ### From PyPI
 
@@ -91,6 +130,7 @@ can give you depends on the platform:
 | Apple Silicon | `pip install "flimkit[mlx]"` | MLX on Metal, the fastest path on a Mac |
 | Apple Silicon or Intel Mac | `pip install "flimkit[torch]"` | PyTorch MPS |
 | Linux, NVIDIA | `pip install "flimkit[torch]"` | CUDA. PyPI's Linux wheel pulls the CUDA runtime itself |
+| Any, NVIDIA | `pip install "flimkit[cuda]"` | numba-cuda, which runs the free-τ per-pixel fit on the GPU. Add it to `[torch]`, it does not replace it |
 | Windows, NVIDIA | see below | pip alone gives CPU only |
 | AMD, ROCm | see below | not on PyPI at all |
 
@@ -113,6 +153,37 @@ you want the terminal CLIs at the repository root, `fit_cli.py`,
 python install.py --dev      # also installs PyInstaller and test requirements
 python install.py --dry-run  # preview commands without executing
 ```
+
+### Updating a clone
+
+```bash
+python update.py             # pull the latest code, then rerun install.py
+python update.py --dry-run   # show what would happen without changing anything
+python update.py --dev       # pass --dev on to install.py
+python update.py --force     # rerun install.py even with nothing to pull
+```
+
+If `dist/` holds an app you built with `build_and_sign.py`, `update.py`
+rebuilds it after pulling. `--app-path` then copies the new build over the copy
+you open, and `--no-rebuild` skips it. Rebuilding needs PyInstaller, from
+`python install.py --dev`, and stops if that app is running.
+
+```bash
+python update.py --app-path /Applications/FLIMKit.app
+python update.py --rebuild   # rebuild even when there was nothing to pull
+```
+
+`--release` and `--dev-release` leave the clone alone and replace the app at
+`--app-path` with the latest build from GitHub, the same download as the
+button in the app ([Updating the app](Compiled-App-macOS-Windows-Linux#updating-the-app)).
+
+Run it with the Python from your FLIMKit environment, so the requirements go
+into the right place. It only fast-forwards: with uncommitted changes to
+tracked files, or with local commits that the remote doesn't have, it stops
+and changes nothing. If a separate installed copy of flimkit sits in that
+environment, which would be imported in place of the clone, it is reinstalled
+from the clone. It needs `git` on the PATH, and works the same on macOS, Linux
+and Windows.
 
 ## Validate Installation
 
