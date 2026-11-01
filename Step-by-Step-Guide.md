@@ -299,7 +299,7 @@ The raw cloud is wide because each pixel carries few photons. Phasor filter smoo
 | none | | Raw phasor. |
 | gaussian | σ | Gaussian smoothing of G and S. |
 | median | size | Median filter of G and S. Removes outliers and keeps edges. |
-| wavelet | | Wavelet soft-thresholding (Daubechies db4). It takes no parameter. This is the filter closest to the LAS X phasor display. |
+| wavelet | wavelet, level, threshold | Wavelet thresholding. The defaults are Daubechies db4, level 1 and soft thresholding, which is the filter closest to the LAS X phasor display. The wavelet is db4, db2, db8, haar, sym4 or coif1, the level runs from 1 to 6, and the threshold is soft or hard. |
 
 Apply runs the filter and Reset goes back to the raw data. With the wavelet filter and the same cursor, the count went to 13,771 pixels and τ_φ to 2.20-2.70 ns (median 2.43 ns).
 

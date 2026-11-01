@@ -122,7 +122,7 @@ A filter row sits above the cursor controls. Select a method, set parameters, an
 |---|---|---|
 | `gaussian` | σ (0.5-10 px) | Gaussian smoothing via phasorpy's NaN-aware implementation |
 | `median` | size (3-15 px, odd) | Median filter; removes outlier pixels while preserving edges |
-| `wavelet` | none | Wavelet soft-thresholding (Daubechies db4, MAD noise estimator) |
+| `wavelet` | wavelet (`db4`, `db2`, `db8`, `haar`, `sym4`, `coif1`), level (1-6), threshold (`soft` or `hard`) | Wavelet thresholding with a MAD noise estimator. The defaults are db4, level 1 and soft |
 
 Filtering is applied in phasor space (G and S coordinates) after calibration. The phasor plot and cursor stats update immediately after applying.
 
