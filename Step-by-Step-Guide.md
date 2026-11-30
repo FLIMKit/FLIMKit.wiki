@@ -103,7 +103,7 @@ Expert Settings opens a dialog shared by the single FOV and tile pipelines. When
 | Free τ per pixel | Lets lifetimes float in every pixel instead of locking them to the summed fit. Slower, and it shows spatial variation in τ when n_exp > 1. The [accelerator plugin](Writing-Your-Own-Plugin#fit-backends) can speed it up a lot, but nothing needs it. |
 | Pile-up in the model | Fits pile-up as part of the model instead of rescaling the decay. Needs free τ per pixel and n_exp > 1. |
 | Background in the model | Fits the offset instead of subtracting it. One exponential with fixed τ, CPU only. |
-| Earlier projection for fixed tau | Fixed-tau per-pixel fits estimate the amplitudes by Poisson maximum likelihood with a fitted offset. Ticking this restores the earlier route: subtract a background estimate, project onto the basis, clamp negatives at zero. The tail fit, free τ, a time-varying or modelled background and pile-up correction always use the projection. |
+| Earlier projection for fixed tau | Fixed-tau per-pixel fits estimate the amplitudes by Poisson maximum likelihood with a fitted offset. Ticking this restores the earlier route: subtract a background estimate, then solve the amplitudes by non-negative least squares (NNLS). Every backend gives the same NNLS answer: the CPU, MLX and torch (CUDA, ROCm, MPS) solve it exactly, where the GPU backends used to set negative amplitudes to zero without refitting the others. The tail fit, free τ, a time-varying or modelled background and pile-up correction always use the projection. |
 | Free t0 | Tail fits only. Lets the start time float, which correlates with the amplitudes. |
 | Bootstrap errors / resamples | On by default, with 25 resamples. Refits the summed decay 25 times on resampled copies of the data to measure the ± on each lifetime ([Parameter uncertainties](Configuration-Reference#parameter-uncertainties)). It adds about 35 s to a 1-exponential fit and a minute to a 3-exponential one, so untick it for quick trial fits. |
 | Confirm / Reset Defaults / Cancel | Apply, restore the defaults, or close without changes. |
@@ -241,7 +241,7 @@ Open the ROI Analysis tab, pick a drawing mode and drag on either image.
 
 The table gives, per region, the mean, median and standard deviation of the pixel lifetimes and the photon count. The ellipse over the lower cell gave τ_mean = 1.22 ns (median 1.18, SD 0.21) from 163,093 photons, and the rectangle over the upper cell 1.22 ns (median 1.19, SD 0.23) from 138,519. Regions are written to the session file as soon as they're drawn.
 
-Fit ROI Decay re-fits a region from the raw file rather than taking values from the whole-FOV fit. It sums every photon inside the outline at full resolution, so the FOV fit's binning, photon threshold and background mask don't apply to it. It reuses the IRF from the last FOV fit. If there isn't one it falls back to a 0.2 ns Gaussian on the decay peak, and the IRF label in the results window says which was used. The FOV fit and the lifetime map are left as they were.
+Fit ROI Decay re-fits a region from the raw file rather than taking values from the whole-FOV fit. It sums every photon inside the outline at full resolution, so the FOV fit's binning, photon threshold and background mask don't apply to it. It reuses the IRF from the last FOV fit. If there isn't one it falls back to a 0.2 ns Gaussian on the decay peak, and the IRF label in the results window says which was used. The fit window and exclusion bands from Expert Fit Settings apply to it, as they do to Fit Cursor Decay in phasor mode. The FOV fit and the lifetime map are left as they were.
 
 ## Step 11: Export
 
@@ -396,7 +396,7 @@ Files FLIMKit writes:
 | `<prefix>_pixelmaps_<n>exp.png` | Full fits | A figure of the per-pixel maps. |
 | `<prefix>_lifetime_hist_<n>exp.png` | Full fits | Histogram of the per-pixel lifetimes. |
 | `<prefix>_cell_mask.png` | Fits with the cell mask on | The Cellpose mask used. |
-| `<file>.roi_session.npz` | Every fit, every ROI change, colour-scale changes | Fit results (summed and per-pixel arrays, decay, IRF, time axis, intensity, lifetime map), form settings, display scales and ROIs. Reopening the file restores all of it. File > Save NPZ / Save NPZ As... writes it on demand. |
+| `<file>.roi_session.npz` | Every fit, every ROI change, colour-scale changes | Fit results (summed and per-pixel arrays, decay, IRF, time axis, intensity, lifetime map), form settings, display scales and ROIs. Reopening the file restores all of it. File > Save NPZ / Save NPZ As... writes it on demand. Saved without Python objects and opened with `allow_pickle=False`, so opening one can't run code. A session from an earlier version had its fit summary table stored as Python objects; that table is rebuilt from the saved fit summary instead. |
 | `<file>_phasor.npz` | Phasor mode, automatically, or Save session | Calibrated G and S before filtering, the mean intensity, frequency, the cursors (ellipses and polygons), their size and the filter applied. Restored when the file is loaded again. |
 | `<scan>_intensity.png`, `<scan>_lifetime.png`, `<scan>_summed_decay.png` | Export Images..., PNG | The images as displayed, for slides. |
 | `<scan>_intensity_colorbar.png`, `<scan>_lifetime_colorbar.png` | Export Images..., PNG, with the colour scale bar ticked | The preview's colour scales with their values. |
@@ -407,7 +407,7 @@ Files FLIMKit writes:
 | ROI `.csv` | Export as CSV, File > Export > Export ROI Table CSV | Per region: ID, name, type, τ mean/median/SD, photons and photon SD, and the per-ROI fit (τ_mean, χ²_r, τᵢ and αᵢ) when there is one. |
 | ROI `.geojson` | Export as GeoJSON / Export All as GeoJSON, and the File > Export menu | Each region as a GeoJSON feature with its name, type, colour and statistics (τ median and SD, photons and SD). Self-intersecting outlines are repaired and flagged. Opens in QuPath. |
 | Fit summary `.csv` | File > Export > Export Summed Fit CSV | The Fit Summary table. |
-| `project.json` | Opening a project folder | Scan list, types, source paths and output folder. |
+| `project.json` | Opening a project folder | Scan list, types, source paths and output folder. Written to a temporary file and moved into place, so a crash mid-write leaves the old file. One that can't be read is copied to `project.json.bak` before FLIMKit carries on. |
 | `<stack>_reference_fit.json` | Z-stack fits | The pooled lifetimes, bounds, photons and slices used. |
 | `<stack>_intensity_stack.npy`, `_tau_mean_amp_stack.npy`, `_alpha_<i>_stack.npy`, `_chi2_r_stack.npy`, `_calibrated_chi2_r_stack.npy` | Z-stack fits | `(Z, H, W)` arrays, one plane per slice. |
 | `<stack>_zseries.csv` / `.json` / `.png` | Z-stack fits | Per-slice summary: mean amplitudes, mean τ and its SD, χ²_r and pixels fitted, with a plot. |

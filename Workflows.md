@@ -335,7 +335,7 @@ Registration quality is reported as a correlation per tile pair. A low value mea
 
 ### Fit window and exclusion bands
 
-Available on `fit_cli.py`, timelapse and z-stack alike. By default the fit spans the decay from the IRF onset to the end of the record. Two things break that: signal before the rise (IRF artefacts) and reflection peaks partway down the tail, which pull a multi-exponential fit toward a spurious short component. `--fit-start-ns` and `--fit-end-ns` set the window explicitly; `--exclude-ns` drops one or more bands inside it, given as comma-separated `lo-hi` pairs in ns.
+Available on every fit: `fit_cli.py`, single FOV, tile fit and stitch then fit, batch, timelapse, z-stack, Fit ROI Decay and Fit Cursor Decay. Before this release the tail model in stitch then fit, the tile fit, the pooled series fit and the ROI and cursor fits ignored them. By default the fit spans the decay from the IRF onset to the end of the record. Two things break that: signal before the rise (IRF artefacts) and reflection peaks partway down the tail, which pull a multi-exponential fit toward a spurious short component. `--fit-start-ns` and `--fit-end-ns` set the window explicitly; `--exclude-ns` drops one or more bands inside it, given as comma-separated `lo-hi` pairs in ns.
 
 ```bash
 --fit-start-ns 0.5 --fit-end-ns 12.0 --exclude-ns "7.2-8.8"

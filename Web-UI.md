@@ -43,7 +43,7 @@ The address comes from `~/.flimkit/config.json`:
 
 The default is 8766, since 8765 belongs to the [FLIMKit bridge](FLIMKit-Bridge). If 8766 is taken, the web UI moves to a free port and logs it, and `Tools > Open Web UI` opens wherever it ended up. A port you set here or in `FLIMKIT_WEB_PORT` is used as given, and a clash there is an error rather than a quiet move. Web UI 0.1.0 defaulted to 8765 and had no fallback, so with the bridge installed it failed to start until given another port.
 
-By default the server listens on `127.0.0.1` only and has no password. Anyone who can reach it can browse your files and run FLIMKit, so set a password before exposing it to any network. For a server or container, environment variables override the config:
+By default the server listens on `127.0.0.1` only and has no password. Anyone who can reach it can browse your files and run FLIMKit, so set a password before exposing it to any network. Without a password it only answers requests addressed to `localhost`, `127.0.0.1` or `[::1]`, so a web page can't reach it by pointing its own hostname at your machine, and reaching it from another machine needs `FLIMKIT_WEB_PASSWORD`. Every POST has to carry an `X-FLIMKit: 1` header, which the page sends and another site can't. For a server or container, environment variables override the config:
 
 | Variable | Effect |
 |---|---|
@@ -53,4 +53,4 @@ By default the server listens on `127.0.0.1` only and has no password. Anyone wh
 | `FLIMKIT_WEB_USER` | The user name for that login, `flimkit` by default |
 | `FLIMKIT_WEB_HEADLESS` | Set to `1` when nobody can see the desktop, so every dialog goes to the page instead of waiting on an invisible window |
 
-FLIMKit still needs an X display to start its window, so run it under Xvfb on a server. `GET /healthz` answers `ok` without a password once the server is up, for container health checks. The [FLIMKit Docker images](https://github.com/FLIMKit/flimkit-docker) are set up this way.
+FLIMKit still needs an X display to start its window, so run it under Xvfb on a server. `GET /healthz` answers `ok` without a password once the server is up, for container health checks. The [FLIMKit Docker images](https://github.com/FLIMKit/flimkit-docker) are set up this way, and refuse to start without `FLIMKIT_PASSWORD`.

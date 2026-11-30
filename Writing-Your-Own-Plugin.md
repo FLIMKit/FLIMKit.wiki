@@ -146,6 +146,8 @@ The factory runs the first time a fit needs a backend. It returns an object with
 
 You do not have to cover every fit. A method that is missing, raises `NotImplementedError` or returns `None` hands that fit back to FLIMKit, which tries the built-in GPU backend your backend displaced and then the CPU. So a backend that only does free-τ fits, or only the simple case without a fit window, is fine.
 
+A `batch_fixed_tau` that takes `estimator='nnls'` has to return the exact NNLS amplitudes. Projecting onto the basis and setting negative amplitudes to zero is only the same thing with one component: with two, it disagreed with the CPU on 43 % of the pixels of a 512×512 tissue image. `subset_solvers` and `pick_nnls` in `flimkit/GPU/_base.py` give the exact answer from one matrix product, or decline the case and let FLIMKit solve it.
+
 How one is chosen:
 
 - With `auto`, the default, add-on backends are tried first, lowest `priority` first, and the first one whose factory returns an object is used. Installing one is a deliberate act, so it goes ahead of the built-ins.
