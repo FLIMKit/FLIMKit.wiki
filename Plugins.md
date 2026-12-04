@@ -51,6 +51,8 @@ This window reports import failures. A plugin that imports fine but fails when i
 | Load from `~/.flimkit/plugins` | `plugins.allow_user_plugins` | `false` | The switch for the user folder. If the folder already has files the first time FLIMKit starts, you get asked once |
 | Extra plugin folders | `plugins.paths` | empty | More folders to scan, loaded without the user-folder switch since adding one is already a deliberate choice |
 
+Below them, under **Plugin settings**, is a dropdown for each setting a loaded plugin has registered with `register_setting` (see [Settings a plugin owns](Writing-Your-Own-Plugin#settings-a-plugin-owns)). These are saved to the `plugin_settings` section of `~/.flimkit/config.json` and apply from the next fit, not the next start.
+
 Loading order is built-ins, then installed packages, then `~/.flimkit/plugins`, then `FLIMKIT_PLUGIN_PATH`, then `plugins.paths`. Ids have to be unique across all of them and the first registration wins, so a later plugin cannot take over an earlier one's menu entry.
 
 ## Turning one off

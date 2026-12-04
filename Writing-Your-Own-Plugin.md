@@ -142,11 +142,20 @@ def make_backend():
     return None if lib is None else MyBackend(lib)
 ```
 
-The factory runs the first time a fit needs a backend. It returns an object with any of `batch_fixed_tau`, `batch_grid_scan_1exp`, `batch_free_tau_fit` and `batch_dist_scan_unimodal`, which have the signatures in `flimkit/GPU/_base.py`, or `None` when the library or device is not there. Subclassing `flimkit.GPU.PluginBackend` gets you the built-in backends' helpers for the background estimate (`_estimate_bg_batch`) and for filling in the result maps (`_init_maps`, `_scatter_fixed_tau`, `_scatter_1exp`, `_scatter_free_tau`), and the methods you leave out hand their fits back. A backend that can run the Poisson fixed-τ fit sets `estimators = ('nnls', 'poisson')` and gets `estimator='poisson'` in `batch_fixed_tau`, which is the default; one without that attribute is only asked for the earlier projection, and anything it declines runs in numba. Accept `**kwargs` on each method, so arguments added later do not break your backend.
+The factory runs the first time a fit needs a backend. It returns an object with any of `batch_fixed_tau`, `batch_grid_scan_1exp`, `batch_free_tau_fit`, `batch_dist_scan_unimodal`, `batch_dist_fit` and `summed_de_cost`, which have the signatures in `flimkit/GPU/_base.py`, or `None` when the library or device is not there. Subclassing `flimkit.GPU.PluginBackend` gets you the built-in backends' helpers for the background estimate (`_estimate_bg_batch`) and for filling in the result maps (`_init_maps`, `_scatter_fixed_tau`, `_scatter_1exp`, `_scatter_free_tau`), and the methods you leave out hand their fits back. A backend that can run the Poisson fixed-τ fit sets `estimators = ('nnls', 'poisson')` and gets `estimator='poisson'` in `batch_fixed_tau`, which is the default; one without that attribute is only asked for the earlier projection, and anything it declines runs in numba. Accept `**kwargs` on each method, so arguments added later do not break your backend.
 
 You do not have to cover every fit. A method that is missing, raises `NotImplementedError` or returns `None` hands that fit back to FLIMKit, which tries the built-in GPU backend your backend displaced and then the CPU. So a backend that only does free-τ fits, or only the simple case without a fit window, is fine.
 
+`batch_dist_fit` takes the per-pixel distribution fit with two or more components. FLIMKit passes the start point and bounds it would give SciPy (centres, widths and amplitudes, scaled by `unit`), the IRF its per-pixel model uses on the pulse-period grid, the fit window and the period, and the backend fits every pixel above `min_photons` to the Poisson deviance with a background estimated per pixel, then returns the same maps as the CPU path.
+
+`summed_de_cost` takes the summed fit's differential evolution. FLIMKit passes the decay, the IRF, the fit window, the model options and the cost function, and the backend returns a function that takes the population as an array of shape (parameters, candidates), with the lifetimes as log10 seconds, and returns one cost per candidate, or one cost for a single vector. The DE then hands it a generation at a time. Returning `None` leaves the DE to FLIMKit; the tail-only and distribution summed fits do not ask.
+
 A `batch_fixed_tau` that takes `estimator='nnls'` has to return the exact NNLS amplitudes. Projecting onto the basis and setting negative amplitudes to zero is only the same thing with one component: with two, it disagreed with the CPU on 43 % of the pixels of a 512×512 tissue image. `subset_solvers` and `pick_nnls` in `flimkit/GPU/_base.py` give the exact answer from one matrix product, or decline the case and let FLIMKit solve it.
+
+Two class attributes tell FLIMKit what a backend can take beyond the basics:
+
+- `free_tau_rep_period = True`: its `batch_free_tau_fit` models the decay left over from earlier laser pulses, so FLIMKit sends it `rep_period_s` for incomplete-decay fits. Without it those fits stay off the backend.
+- `dist_scan_blocked = True`: its `batch_dist_scan_unimodal` splits the image into blocks, so FLIMKit sends it images over the 1 GB that the one-component distribution scan otherwise keeps on the CPU.
 
 How one is chosen:
 
@@ -201,6 +210,26 @@ threshold = cfg.get('threshold', 10)
 ```
 
 That writes to a `plugin:my_plugin` section of `~/.flimkit/config.json`, which FLIMKit itself never reads. A plugin cannot reach the `expert` or `preferences` sections through this, so it cannot change how the fitters behave behind your back.
+
+To let the user choose a value in `File > Preferences... > Plugins`, register it:
+
+```python
+from flimkit.plugins import register_setting, get_setting
+
+register_setting('my_plugin.mode', 'My plugin fits with',
+                 [('fast', 'Fast'), ('exact', 'Exact')], default='exact')
+
+mode = get_setting('my_plugin.mode')    # 'fast' or 'exact'
+```
+
+A whole number gets a spin box instead, and Preferences refuses a value outside the range when you save:
+
+```python
+register_setting('my_plugin.port', 'My plugin port', kind='int', default=8800,
+                 minimum=1024, maximum=65535)
+```
+
+Choices are values or `(value, label)` pairs; the label is shown and the value is stored, in the `plugin_settings` section of `~/.flimkit/config.json`. `get_setting` returns the default until the user picks something, and also when the stored value is no longer one of the choices. Read it when you need it rather than once at import, so a change in Preferences applies from the next fit. Headless runs, the web UI and the bridges have no Preferences window and read the same value. `set_setting(id, value)` changes it from code. Setting ids are unique across plugins, and a plugin that fails to load takes its settings with it. `register_setting` is new after FLIMKit 0.15.1; to run on older versions, import it inside a `try` and fall back to your default.
 
 ## Figures in a plugin window
 
