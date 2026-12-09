@@ -25,7 +25,7 @@
 | `shapely` | Repairs self-intersecting ROI rings on GeoJSON export |
 | `lz4` | LZ4-compressed Becker & Hickl `.sdt` blocks |
 | `ipywidgets` | Jupyter notebook interactive support, optional |
-| `cellpose` (≥ 3.0) | Deep-learning cell segmentation (Cellpose-SAM) for cell masking, optional |
+| `cellpose` (≥ 3.0) | Deep-learning cell segmentation (Cellpose-SAM) for cell masking and Segment Cells, optional |
 | `opencv-python-headless` | Image I/O, resizing, and general image processing |
 | `openpyxl` | Excel XLSX parsing for FLIM microscope software IRF extraction |
 | `pandas` | Excel/XLSX IRF file parsing |

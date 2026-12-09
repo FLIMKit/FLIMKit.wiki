@@ -128,6 +128,20 @@ def mine(real, imag, sigma=1.0):
 
 The filter is then usable anywhere `gaussian`, `median` and `wavelet` are: the Phasor Analysis filter list, saved phasor sessions, the bridge, and `flimkit.phasor.filters.phasor_filter_methods()`. Only the keyword arguments your function declares are passed to it, out of `mean`, `sigma`, `size`, `wavelet`, `level` and `threshold_mode`. If it declares `sigma` or `size`, the Phasor Analysis panel shows that box when your filter is selected. The three built-in methods cannot be overridden.
 
+## Cell segmenters
+
+```python
+from flimkit.plugins import segmenter
+
+
+@segmenter(id='threshold', label='Threshold')
+def threshold(intensity):
+    from scipy import ndimage
+    return ndimage.label(intensity > intensity.mean())[0]
+```
+
+`intensity` is the 2-D intensity image as float32. Add a `diameter=None` argument to receive the Cell diameter box, in pixels, when the user fills it in. Return an integer label image of the same shape, with 0 for background and one value per cell. The segmenter then appears in the list next to Segment Cells in the ROI Analysis tab, and each label becomes a region. Cellpose-SAM is registered the same way, in `flimkit/plugins/builtin/core_tools.py`. This is the place for InstanSeg, Mesmer, StarDist or anything else that gives a label image.
+
 ## Fit backends
 
 A plugin can take over the per-pixel fits with its own compiled code, for example a C or CUDA library loaded with `ctypes`. FLIMKit's MLX, CUDA, MPS and ROCm backends are the same kind of object, so a plugin backend gets exactly the arguments they do:

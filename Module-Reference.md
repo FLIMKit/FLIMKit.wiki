@@ -147,7 +147,7 @@ Primary per-pixel output: `tau_mean_amp` = Σ(fracᵢ × τᵢ) - amplitude-weig
 The region model itself lives in `flimkit/utils/roi.py` so that headless and web use can reach it without Tkinter. `roi_tools` re-exports `RoiManager` and the patch helpers, so existing imports keep working.
 
 - **`RoiAnalysisPanel`** - tab panel for region drawing, statistics display, and per-ROI fitting.
-  - Drawing modes: Select, Rectangle, Ellipse, Polygon, Freehand
+  - Drawing modes: Select, Rectangle, Ellipse, Polygon, Freehand, plus Segment Cells (runs the chosen segmenter and traces every label with `cell_outlines` in `flimkit/image/tools.py`, one polygon per cell)
   - Per-region stats: τ_mean, τ_median, τ_stdev, photon count (all from the loaded lifetime/intensity maps)
   - **`_fit_roi_decay()`** - shows the Fit Options dialog, builds a union mask for all selected regions, extracts the summed decay, and runs `fit_summed` in a background thread. On completion writes τ stats back to each merged region and updates the session file.
   - **`_show_roi_fit_result(result)`** / **`_view_last_fit_result()`** - open (or reopen from cache) the dark-themed fit result popup with decay plot, residuals, and summary table.
@@ -166,7 +166,8 @@ The region model itself lives in `flimkit/utils/roi.py` so that headless and web
 
 ### `tools.py`
 - **`make_intensity_image(ptu_path, rotate_90_cw, save_image)`** - 2-D intensity image from PTU
-- **`make_cell_mask(intensity_image, flow_threshold, cellprob_threshold, resize_to, gpu, ...)`** - binary cell mask via Cellpose-SAM segmentation (GPU when available, CPU fallback)
+- **`make_cell_mask(intensity_image, flow_threshold, cellprob_threshold, resize_to, gpu, return_labels, diameter, ...)`** - binary cell mask via Cellpose-SAM segmentation (GPU when available, CPU fallback). `return_labels=True` returns the label image instead, one value per cell, and `diameter` is passed to Cellpose.
+- **`cell_outlines(labels)`** - outer contour of each label as a list of `[x, y]` points, the form the ROI manager stores polygons in
 - **`apply_intensity_threshold(intensity_image, threshold)`** - boolean mask for photon-count gating
 - **`pick_intensity_threshold(intensity_image)`** - interactive slider for visual threshold selection
 
