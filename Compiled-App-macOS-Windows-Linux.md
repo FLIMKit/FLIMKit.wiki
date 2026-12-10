@@ -48,6 +48,21 @@ built from its version tag.
 
 ## Updating the app
 
+A few seconds after it starts, FLIMKit checks GitHub for a newer release and PyPI for newer versions of the add-ons you have installed. If anything is out of date, a window lists each one with the installed and latest version. Nothing appears when everything is current or there is no internet.
+
+Update installs each one the way it was installed:
+
+| Installed as | Updated with |
+|---|---|
+| Compiled app | the download described below |
+| Git clone on `main` or `dev` | `python update.py` |
+| pip | `python -m pip install -U "flimkit[gui]"` |
+| Add-on installed with pip | `python -m pip install -U <add-on>` |
+| Add-on in `~/.flimkit/plugins/` | the same download as the Plugins menu |
+| Add-on in both places | both of the above |
+
+A clone on another branch is told about the release but not updated, since a pull might not be what that branch wants. If a step fails, the window shows its output and the command to run yourself, and the other steps still run. Skip this version hides the window until something newer comes out.
+
 Help > Check for Updates shows a Download and install button when a newer build
 is on GitHub. A released FLIMKit is offered the latest release, and FLIMKitDEV
 the latest dev build. It downloads the zip for your platform (337 MB for macOS
